@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#1b2024"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Ballistics">
+<title>Ballistic Calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: field tool, terse and exact — a shooter reads it in a stand with gloves on.
+   IDEA: a laminated range card taped to a rifle stock, with a turret readout.
+   PICTURE: giant elevation/wind dope beside the bullet's arc to the target.
+   COLOUR and TYPE: gunmetal + paper, blaze-orange accent; Barlow Condensed numerals, Barlow text.
+   LAYOUT: readout + arc first screen, slider under it; inputs in cards; full range card table. */
+:root{color-scheme:light dark;--bg:light-dark(#eceae4,#14171a);--card:light-dark(#fff,#1d2226);--ink:light-dark(#15191c,#eef0ee);--mute:light-dark(#5b646b,#97a2a8);--line:light-dark(#d6d3cb,#2d3439);--acc:#ff6a13;--acc2:light-dark(#2f6f8f,#7fb6d1);--band:#1b2024}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,4vw,48px) max(4vw,14px)}.wrap{max-width:1240px;margin:0 auto}
+.num{font-family:"Barlow Condensed",Barlow,sans-serif;font-variant-numeric:tabular-nums}
+h1,h2{font-family:"Barlow Condensed",sans-serif;font-weight:700;line-height:1.05;margin:0;text-wrap:balance}
+.fig{position:relative;min-height:300px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+pre,.scroll{overflow-x:auto}
+button,select,input{font:inherit;font-size:16px;color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+.hero{background:var(--band);color:#eef0ee;padding-top:max(clamp(20px,4vw,48px),calc(env(safe-area-inset-top) + 12px))}
+body{padding-bottom:env(safe-area-inset-bottom)}html{background:#1b2024}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.top h1{font-size:clamp(32px,5vw,48px)}.top p{margin:4px 0 0;color:#9aa6ac;font-size:15px}
+.bnew{display:flex;align-items:center;gap:12px;min-height:52px;border:0;border-radius:14px;background:#ff6a13;color:#1a0d04;font:700 18px Barlow,system-ui,sans-serif;padding:0 8px 0 18px;cursor:pointer;width:100%;max-width:420px;justify-content:space-between;margin:0 0 10px}
+.bnew b{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:#1a0d04;color:#ff6a13;font-size:28px;line-height:1}
+.bnew:hover{filter:brightness(1.05)}
+.prof{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.prof select,.prof button{min-height:44px;border-radius:8px;border:1px solid #39424a;background:#242a2f;color:#eef0ee;padding:0 12px}
+.prof button.pri{background:var(--acc);border-color:var(--acc);color:#1a0d04;font-weight:600}
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:18px}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+.dope{background:#232a2f;border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:14px}
+.dope .rng{font-size:15px;color:#9aa6ac}.dope .rng b{color:#fff;font-size:22px}
+.big{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.big div{background:#1a1f23;border-radius:10px;padding:12px 14px}
+.big small{display:block;color:#9aa6ac;font-size:13px}
+.big .v{font-size:clamp(44px,8vw,68px);font-weight:700;line-height:1;color:#fff;white-space:nowrap}
+.big .v.el{color:var(--acc)}.big .s{display:block;margin-top:4px;font-size:15px;color:#c6ced2}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;font-size:13px;color:#9aa6ac}
+.stats b{display:block;font-size:20px;color:#fff;font-family:"Barlow Condensed",sans-serif;font-weight:600;white-space:nowrap}
+.chart{background:#1a1f23;border-radius:14px;padding:8px}
+.chart .fig{min-height:320px}
+.slide{margin-top:16px;display:flex;gap:12px;align-items:center}
+.slide input[type=range]{flex:1;accent-color:var(--acc);height:44px}
+.slide input[type=number]{width:96px;min-height:44px;border-radius:8px;border:1px solid #39424a;background:#242a2f;padding:0 10px}
+.slide label{color:#9aa6ac;font-size:15px;white-space:nowrap}
+.warn{font-size:14px;color:#ffb38a;min-height:1.2em}
+</style>
+<section class="band hero"><div class="wrap">
+ <div class="top"><div><h1>Ballistic Calculator</h1><p>Your rifles, your loads · G1 drag model</p></div>
+  <button class="bnew" id="buildBtn" type="button"><span>Build new rifle profile</span><b aria-hidden="true">+</b></button><div class="prof"><select id="profSel" aria-label="Rifle profile"></select><button id="saveBtn" class="pri">Save changes</button><button id="saveAsBtn">Save as new…</button><button id="delBtn">Delete</button><button id="shotBtn">Screenshot cards</button></div></div>
+ <div class="grid">
+  <div class="dope">
+   <div class="rng">Dope at <b class="num" id="dRange">600</b> yds · <span id="dTurret"></span></div>
+   <div class="big">
+    <div><small>Elevation</small><span class="v num el" id="dEl">—</span><span class="s num" id="dElAlt"></span></div>
+    <div><small>Wind</small><span class="v num" id="dW">—</span><span class="s num" id="dWAlt"></span></div>
+   </div>
+   <div class="stats">
+    <span>Drop<b id="sDrop">—</b></span><span>Velocity<b id="sVel">—</b></span><span>Energy<b id="sEn">—</b></span><span>Flight<b id="sTof">—</b></span>
+   </div>
+   <div class="warn" id="warn"></div>
+  </div>
+  <div class="chart"><div class="fig"><svg id="svg" role="img" aria-label="Trajectory chart"></svg></div></div>
+ </div>
+ <div class="slide"><label for="tgt">Target</label><input type="range" id="tgt" min="25" max="1500" step="5" value="600"><input type="number" id="tgtN" min="25" max="3000" step="5" value="600" aria-label="Target range in yards"><label>yds</label></div>
+</div></section>
+
+<style>
+.acg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:700px){.acg{grid-template-columns:minmax(0,1fr)}}
+.acg h2{font-size:clamp(28px,4vw,40px);margin:0 0 4px}
+.acg .res .big2{color:#ff6a13}.acg .res .r .x{white-space:pre-line}.res .r{flex-wrap:wrap}.res .r .x{margin-left:auto}
+</style>
+<style>
+#garage h2{font-size:clamp(28px,4vw,40px);margin:0}
+.ghead{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.ghead .acts{display:flex;gap:8px;flex-wrap:wrap}
+.gbtn{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 14px;cursor:pointer;font-weight:600}
+.gbtn.pri{background:var(--acc);border-color:var(--acc);color:#1a0d04}
+.glist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+.rc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.rc.on{border-color:var(--acc);box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 35%,transparent)}
+.rc h3{margin:0;font-family:"Barlow Condensed",sans-serif;font-size:22px;line-height:1.1}
+.rc .ld{color:var(--mute);font-size:15px}
+.rc dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 8px;margin:0}
+.rc dt{font-size:12px;color:var(--mute)}.rc dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rc .sc{font-size:13px;color:var(--mute)}
+.rc .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}
+.rc .row button{min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:0 12px;cursor:pointer;font-size:15px}
+.rc .row button.use{background:var(--acc);border-color:var(--acc);color:#1a0d04;font-weight:600}
+.rc .row button.warn{color:#c2410c;border-color:#c2410c}
+.gempty{background:var(--card);border:1px dashed var(--line);border-radius:14px;padding:24px;text-align:center;color:var(--mute)}
+</style>
+<section class="band" id="garage"><div class="wrap">
+ <div class="ghead"><div><h2>My rifles</h2><p class="sub" style="color:var(--mute);font-size:15px;margin:4px 0 0">Build each rifle once — gun, load, scope and zero — and every tool in the app uses it.</p></div>
+  <div class="acts"><button class="gbtn pri" id="gAdd" type="button">Build new rifle profile <b style="font-size:20px;margin-left:4px">+</b></button><button class="gbtn" id="gImport" type="button">Import</button></div></div>
+ <div class="glist" id="gList"></div>
+</div></section>
+
+<section class="band" id="adjcalc"><div class="wrap"><div class="acg">
+ <div class="card"><h2>Adjustment calculator</h2><p class="sub" style="color:var(--mute);font-size:15px;margin:0 0 12px">Pick a rifle and a distance; it gives the MOA to dial and the drop.</p>
+  <div class="mv"><label for="acRifle">Rifle</label><select id="acRifle"></select></div>
+  <div class="mv"><label for="acZero">Zero (yds)</label><input id="acZero" type="number" inputmode="decimal" step="5" value="50"></div>
+  <div class="mv"><label for="acDist">Target (yds)</label><input id="acDist" type="number" inputmode="decimal" step="5" value="300"></div>
+  <div class="mv"><label for="acClick">Click value</label><select id="acClick"><option value="0.25">1/4 MOA (standard)</option><option value="0.125">1/8 MOA</option><option value="0.5">1/2 MOA</option><option value="1">1 MOA</option></select></div>
+  <p class="hint" id="acNote"></p>
+ </div>
+ <div class="res" aria-live="polite">
+  <div class="r"><div><small>MOA adjustment</small><span class="big2" id="acMoa">—</span></div><div class="x" id="acMoaX"></div></div>
+  <div class="r"><div><small>Drop</small><span class="big2" id="acDrop">—</span></div><div class="x" id="acDropX"></div></div>
+ </div>
+</div></div></section>
+
+<style>
+.inputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card h2{font-size:24px;margin-bottom:10px}
+.f{display:grid;grid-template-columns:minmax(0,1fr) 128px;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--line)}
+.f:first-of-type{border-top:0}
+.f label{font-size:15px;color:var(--mute)}
+.f input,.f select{width:100%;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:0 10px;text-align:right}
+.f select{text-align:left}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{flex:1;min-height:44px;border:0;background:var(--bg);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--acc);color:#1a0d04;font-weight:600}
+.hint{font-size:13px;color:var(--mute);margin:8px 0 0}
+.wxb{width:100%;min-height:48px;border-radius:10px;border:0;background:var(--acc);color:#1a0d04;font-weight:600;cursor:pointer;margin:2px 0 4px}
+.wxb[disabled]{opacity:.6}.dirw{display:flex;gap:6px}.dirw select{flex:1}.dirw button{width:44px;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-size:20px;cursor:pointer}
+.hint:empty{display:none}
+</style>
+<section class="band"><div class="wrap">
+ <div class="inputs">
+  <div class="card"><h2>Rifle &amp; bullet</h2>
+   <div class="f"><label for="mv">Muzzle velocity (fps)</label><input id="mv" type="number" inputmode="decimal" step="5"></div>
+      <div class="f"><label for="bc">G1 ballistic coefficient</label><input id="bc" type="number" inputmode="decimal" step="0.001"></div>
+   <div class="f"><label for="wt">Bullet weight (gr)</label><input id="wt" type="number" inputmode="decimal" step="1"></div>
+   <div class="f"><label for="dia">Bullet diameter (in)</label><input id="dia" type="number" inputmode="decimal" step="0.001"></div>
+   <div class="f"><label for="len">Bullet length (in)</label><input id="len" type="number" inputmode="decimal" step="0.01"></div>
+   <div class="f"><label for="twist">Twist (1 in …)</label><input id="twist" type="number" inputmode="decimal" step="0.5"></div>
+   <div class="f"><label>Twist direction</label><div class="seg" id="twSeg"><button data-v="R">Right</button><button data-v="L">Left</button></div></div>
+   <p class="hint">Length and twist drive spin drift; leave length at 0 to ignore it.</p>
+  </div>
+  <div class="card"><h2>Scope &amp; zero</h2>
+   <div class="f"><label for="sh">Sight height (in)</label><input id="sh" type="number" inputmode="decimal" step="0.05"></div>
+   <div class="f"><label for="zero">Zero range (yds)</label><input id="zero" type="number" inputmode="decimal" step="5"></div>
+   <div class="f"><label for="zoff">Zero offset (in high)</label><input id="zoff" type="number" inputmode="decimal" step="0.1"></div>
+   <div class="f"><label>Turret</label><div class="seg" id="turSeg"><button data-v="MIL">MIL</button><button data-v="MOA">MOA</button></div></div>
+   <div class="f"><label for="click">Click value</label><select id="click"></select></div>
+   <div class="f"><label for="angle">Shot angle (°, ±)</label><input id="angle" type="number" inputmode="decimal" step="1"></div>
+  </div>
+  <div class="card"><h2>Weather &amp; wind</h2>
+   <button id="wxBtn" class="wxb" type="button">Use my location &amp; weather</button>
+   <p class="hint" id="wxNote" aria-live="polite"></p>
+   <div class="f"><label for="shotDir">Shooting toward</label><div class="dirw"><select id="shotDir"><option value="0.0">N</option><option value="22.5">NNE</option><option value="45.0">NE</option><option value="67.5">ENE</option><option value="90.0">E</option><option value="112.5">ESE</option><option value="135.0">SE</option><option value="157.5">SSE</option><option value="180.0">S</option><option value="202.5">SSW</option><option value="225.0">SW</option><option value="247.5">WSW</option><option value="270.0">W</option><option value="292.5">WNW</option><option value="315.0">NW</option><option value="337.5">NNW</option></select><button id="cmpBtn" type="button" title="Use phone compass" aria-label="Use phone compass">⌖</button></div></div>
+   <div class="f"><label for="temp">Temperature (°F)</label><input id="temp" type="number" inputmode="decimal" step="1"></div>
+   <div class="f"><label>Pressure from</label><div class="seg" id="pSeg"><button data-v="alt">Altitude</button><button data-v="baro">Station</button></div></div>
+   <div class="f" id="altRow"><label for="alt">Altitude (ft)</label><input id="alt" type="number" inputmode="decimal" step="50"></div>
+   <div class="f" id="pRow"><label for="press">Station pressure (inHg)</label><input id="press" type="number" inputmode="decimal" step="0.01"></div>
+   <div class="f"><label for="rh">Humidity (%)</label><input id="rh" type="number" inputmode="decimal" step="5"></div>
+   <div class="f"><label for="wind">Wind speed (mph)</label><input id="wind" type="number" inputmode="decimal" step="1"></div>
+   <div class="f"><label for="clock">Wind from (o'clock)</label><select id="clock"></select></div>
+   <p class="hint" id="atmoNote"></p>
+  </div>
+ </div>
+</div></section>
+
+<style>
+.adj{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:700px){.adj{grid-template-columns:minmax(0,1fr)}}
+.adj h2{font-size:clamp(28px,4vw,40px);margin:0 0 4px}.adj .sub{color:var(--mute);font-size:15px;margin:0 0 12px}
+.mv{display:grid;grid-template-columns:120px minmax(0,1fr);gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.mv:first-of-type{border-top:0}.mv label{font-size:15px;color:var(--mute)}
+.mv .pair{display:flex;gap:6px}.mv input,.mv select{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:0 10px;width:100%}
+.mv input{text-align:right}.mv .pair select{flex:0 0 96px}
+.res{background:var(--band);color:#eef0ee;border-radius:14px;padding:18px;display:grid;gap:12px}
+.res .r{display:flex;justify-content:space-between;align-items:baseline;gap:10px;background:#1a1f23;border-radius:10px;padding:12px 14px}
+.res .r small{color:#9aa6ac;font-size:14px;display:block}.res .big2{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:clamp(34px,7vw,52px);line-height:1;color:#ff6a13;white-space:nowrap}
+.res .r .x{font-size:14px;color:#c6ced2;text-align:right;white-space:pre-line}
+.imp{display:flex;gap:6px;align-items:center}.imp output{flex:1;min-height:44px;display:flex;align-items:center;justify-content:flex-end;border-radius:8px;background:color-mix(in srgb,var(--acc) 14%,var(--bg));padding:0 10px;font-weight:600;font-variant-numeric:tabular-nums;text-align:right;line-height:1.2}
+.imp button{flex:0 0 auto;min-height:44px;border-radius:8px;border:0;background:var(--acc);color:#1a0d04;font-weight:600;padding:0 12px;cursor:pointer}.res p{margin:0;font-size:13px;color:#9aa6ac}
+</style>
+<section class="band" id="adjust"><div class="wrap"><div class="adj">
+ <div class="card"><h2>Sight-in adjuster</h2><p class="sub">See where the bullet lands at the target from your zero, or enter how far to move it, and get the clicks.</p>
+  <div class="mv"><label for="aZero">Zero (yds)</label><input id="aZero" type="number" inputmode="decimal" step="5" value="100"></div>
+  <div class="mv"><label for="aDist">Target (yds)</label><input id="aDist" type="number" inputmode="decimal" step="5" value="100"></div>
+  <div class="mv"><label>Impact at target</label><div class="imp"><output id="aImp">—</output><button id="aUse" type="button">Correct it</button></div></div>
+  <div class="mv"><label for="aV">Move impact</label><div class="pair"><select id="aVd" aria-label="Up or down"><option value="-1">Down</option><option value="1">Up</option></select><input id="aV" type="number" inputmode="decimal" step="0.25" min="0" value="0" aria-label="Inches up or down"></div></div>
+  <div class="mv"><label for="aH">Move impact</label><div class="pair"><select id="aHd" aria-label="Left or right"><option value="-1">Left</option><option value="1">Right</option></select><input id="aH" type="number" inputmode="decimal" step="0.25" min="0" value="0" aria-label="Inches left or right"></div></div>
+  <div class="mv"><label for="aClick">Click value</label><select id="aClick"><option value="0.25:MOA">1/4 MOA</option><option value="0.125:MOA">1/8 MOA</option><option value="0.5:MOA">1/2 MOA</option><option value="1:MOA">1 MOA</option><option value="0.1:MIL">0.1 mil</option><option value="0.05:MIL">0.05 mil</option></select></div>
+  <p class="hint">Impact uses the rifle, weather and wind set above. Inches are measured on the target. Turn each turret toward the word shown — the scope moves the bullet the same direction as the turret's arrow.</p>
+ </div>
+ <div class="res" aria-live="polite">
+  <div class="r"><div><small>Elevation turret</small><span class="big2" id="aVout">—</span></div><div class="x" id="aVx"></div></div>
+  <div class="r"><div><small>Windage turret</small><span class="big2" id="aHout">—</span></div><div class="x" id="aHx"></div></div>
+  <p id="aNote"></p>
+ </div>
+</div></div></section>
+
+<style>
+.tb{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.tb h2{font-size:clamp(28px,4vw,40px)}
+.tb .ctl{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:15px;color:var(--mute)}
+.tb input{width:84px;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);padding:0 10px;text-align:right}
+.tb button{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);padding:0 14px;cursor:pointer}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;overflow:hidden;font-size:15px}
+th,td{padding:9px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+th{font-weight:600;color:var(--mute);font-size:13px;background:var(--card)}
+td:first-child,th:first-child{text-align:left;font-weight:600}
+tr.hl td{background:color-mix(in srgb,var(--acc) 18%,transparent)}
+tr.sub td{color:var(--mute)}td .tag{font-size:11px;color:var(--acc);margin-left:4px}
+.grp{border-left:2px solid var(--line)}
+.foot{font-size:13px;color:var(--mute);margin-top:12px;max-width:70ch}
+@media(max-width:600px){table{font-size:13px}th,td{padding:8px 7px}}
+</style>
+<section class="band"><div class="wrap">
+ <div class="tb"><h2>Range card</h2><div class="ctl">Every<input id="step" type="number" step="25" min="25">yds to<input id="maxr" type="number" step="50" min="100">yds<button id="copyBtn">Copy table</button><button id="printBtn">Screenshot cards</button></div></div>
+ <div class="scroll"><table class="num"><thead><tr><th>Yds</th><th id="hEl">Elev</th><th>Clicks</th><th>Drop in</th><th class="grp" id="hW">Wind</th><th>Clicks</th><th>Drift in</th><th class="grp">Vel fps</th><th>ft·lb</th><th>Time s</th></tr></thead><tbody id="tbody"></tbody></table></div>
+ <p class="foot">Elevation and wind are corrections to dial, in your turret's unit: U = up, L/R = direction to turn. Wind includes spin drift. Rows in grey are subsonic, where accuracy usually falls apart. Starter profiles use typical published BCs and factory velocities — chronograph your rifle and true the velocity against real impacts at distance before trusting long-range dope.</p>
+</div></section>
+<style>
+#dlg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:16px;z-index:9}#dlg[hidden]{display:none}
+#dlg form{background:var(--card);color:var(--ink);border-radius:14px;padding:20px;width:min(380px,100%);display:grid;gap:12px}
+#dlg input{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:0 10px}
+#dlg .r{display:flex;gap:8px;justify-content:flex-end}#dlg button{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:0 16px}
+#dlg button[type=submit]{background:var(--acc);border-color:var(--acc);color:#1a0d04;font-weight:600}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1b2024;color:#fff;padding:10px 16px;border-radius:10px;font-size:15px;z-index:10}#toast[hidden]{display:none}
+</style>
+<div id="dlg" hidden><form id="pform"><h2 style="font-size:26px">Save rifle profile</h2><label for="pname" style="color:var(--mute);font-size:15px">Name (e.g. “Tikka .308 – 175 SMK”)</label><input id="pname" maxlength="60" autocomplete="off"><div class="r"><button type="button" id="pcancel">Cancel</button><button type="submit">Save</button></div></form></div>
+<div id="toast" hidden></div>
+<style>
+.sheet{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}.sheet[hidden]{display:none}
+.sheet form,.sheet .box{background:var(--card);color:var(--ink);width:min(640px,100%);max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 18px max(18px,env(safe-area-inset-bottom))}
+@media(min-width:700px){.sheet{align-items:center}.sheet form,.sheet .box{border-radius:18px}}
+.sheet h2{font-size:28px;margin:0 0 4px}.sheet h4{margin:16px 0 4px;font-size:13px;color:var(--mute);font-weight:600}
+.sheet .f{grid-template-columns:minmax(0,1fr) 150px}.sheet .f.w input,.sheet .f.w select{text-align:left}
+.sheet .f.w{grid-template-columns:120px minmax(0,1fr)}
+.sheet .bar2{position:sticky;bottom:calc(-1 * max(18px,env(safe-area-inset-bottom)));background:var(--card);display:flex;gap:8px;justify-content:flex-end;padding-top:12px;margin-top:8px;border-top:1px solid var(--line)}
+.sheet .bar2 button{min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 16px;font-weight:600}
+.sheet .bar2 button[type=submit],.sheet .bar2 .pri{background:var(--acc);border-color:var(--acc);color:#1a0d04}
+.sheet textarea{width:100%;min-height:120px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:10px;font:14px/1.4 ui-monospace,monospace;color:inherit}
+.sheet .err{color:#c2410c;font-size:14px;min-height:1.2em;margin:6px 0 0}
+</style>
+<div class="sheet" id="rSheet" hidden role="dialog" aria-label="Rifle"><form id="rForm" novalidate>
+ <h2 id="rTitle">Add rifle</h2><p class="hint" style="margin:0">Fields marked * are needed for the math. The rest just make the card yours.</p>
+ <h4>Rifle</h4>
+ <div class="f w"><label for="rGun">Rifle name *</label><input id="rGun" maxlength="60" placeholder="e.g. Tikka T3x Lite" autocomplete="off"></div>
+ <div class="f w"><label for="rCal">Caliber</label><input id="rCal" maxlength="40" placeholder="e.g. 6.5 Creedmoor" autocomplete="off"></div>
+ <div class="f"><label for="rBbl">Your barrel length (in)</label><input id="rBbl" type="number" inputmode="decimal" step="0.25"></div>
+ <div class="f"><label for="rTwist">Twist (1 in …)</label><input id="rTwist" type="number" inputmode="decimal" step="0.5"></div>
+ <div class="f"><label for="rTw">Twist direction</label><select id="rTw"><option value="R">Right</option><option value="L">Left</option></select></div>
+ <h4>Ammo</h4>
+ <div class="f w"><label for="rLib">Factory load</label><select id="rLib"></select></div>
+ <div class="f w"><label for="rLoad">Load name *</label><input id="rLoad" maxlength="60" placeholder="e.g. Hornady 143gr ELD-X" autocomplete="off"></div>
+ <div class="f"><label for="rBox">Box velocity (fps)</label><input id="rBox" type="number" inputmode="decimal" step="5" placeholder="from the box"></div>
+ <div class="f"><label for="rTb">Box test barrel (in)</label><input id="rTb" type="number" inputmode="decimal" step="0.25" placeholder="e.g. 24"></div>
+ <div class="f"><label for="rRate">Speed per inch (fps)</label><input id="rRate" type="number" inputmode="decimal" step="1" placeholder="25–35"></div>
+ <button type="button" id="rEst" class="gbtn" style="width:100%;margin:6px 0 2px">Estimate velocity for my barrel</button>
+ <p class="hint" id="rEstNote" style="margin:2px 0 6px"></p>
+ <div class="f"><label for="rMv">Muzzle velocity (fps) *</label><input id="rMv" type="number" inputmode="decimal" step="5"></div>
+ <div class="f"><label for="rBc">G1 BC *</label><input id="rBc" type="number" inputmode="decimal" step="0.001"></div>
+ <div class="f"><label for="rWt">Bullet weight (gr) *</label><input id="rWt" type="number" inputmode="decimal" step="1"></div>
+ <div class="f"><label for="rDia">Bullet diameter (in)</label><input id="rDia" type="number" inputmode="decimal" step="0.001"></div>
+ <div class="f"><label for="rLen">Bullet length (in)</label><input id="rLen" type="number" inputmode="decimal" step="0.01"></div>
+ <h4>Scope &amp; zero</h4>
+ <div class="f w"><label for="rScope">Scope</label><input id="rScope" maxlength="60" placeholder="e.g. Vortex Venom 1-6x24" autocomplete="off"></div>
+ <div class="f"><label for="rTur">Turret</label><select id="rTur"><option value="MOA">MOA</option><option value="MIL">MIL</option></select></div>
+ <div class="f"><label for="rClick">Click value</label><select id="rClick"></select></div>
+ <div class="f"><label for="rRev" id="rRevL">MOA per turn</label><input id="rRev" type="number" inputmode="decimal" step="0.5" placeholder="optional"></div>
+ <div class="f"><label for="rSh">Sight height (in) *</label><input id="rSh" type="number" inputmode="decimal" step="0.05"></div>
+ <div class="f"><label for="rZero">Zero (yds) *</label><input id="rZero" type="number" inputmode="decimal" step="5"></div>
+ <p class="err" id="rErr" aria-live="polite"></p>
+ <div class="bar2"><button type="button" id="rCancel">Cancel</button><button type="submit">Save rifle</button></div>
+</form></div>
+<div class="sheet" id="xSheet" hidden role="dialog" aria-label="Share or import"><div class="box">
+ <h2 id="xTitle">Share rifle</h2><p class="hint" id="xHint" style="margin:0 0 10px"></p>
+ <textarea id="xText" spellcheck="false" aria-label="Rifle code"></textarea>
+ <p class="err" id="xErr" aria-live="polite"></p>
+ <div class="bar2"><button type="button" id="xClose">Close</button><button type="button" class="pri" id="xGo">Copy</button></div>
+</div></div>
+
+<style>
+#dc{position:fixed;inset:0;z-index:20;background:#14171a;color:#eef0ee;font-family:"Barlow Condensed","Arial Narrow",sans-serif}#dc[hidden]{display:none}
+#dcPages{position:absolute;inset:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}#dcPages::-webkit-scrollbar{display:none}
+.dpg{flex:0 0 100%;min-width:0;height:100%;scroll-snap-align:start;padding:max(16px,env(safe-area-inset-top)) 16px max(12px,env(safe-area-inset-bottom));display:flex;flex-direction:column;overflow:hidden}
+.dpg h3{margin:0;font-size:28px;line-height:1.05;font-weight:700}.dpg .ld{font-size:19px;color:#c6ced2;margin-top:2px;display:flex;justify-content:space-between;gap:8px}.dpg .ld b{color:#ff6a13;font-weight:600;white-space:nowrap}
+.dpg .bar{height:4px;background:#ff6a13;border-radius:2px;margin:8px 0 6px}.dpg .mt{font-size:15px;color:#97a2a8}
+.dpg table{width:100%;flex:0 1 auto;height:calc(var(--rows,12) * var(--rh,42px));max-height:100%;border-collapse:collapse;margin-top:6px;font-size:var(--dfs,22px);font-variant-numeric:tabular-nums;background:none}
+.dpg th{font-size:13px;color:#97a2a8;font-weight:600;text-align:right;padding:3px 6px;border-bottom:1px solid #39424a;background:none}
+.dpg td{text-align:right;padding:var(--dpad,4px) 6px;border:0;white-space:nowrap;color:#eef0ee;line-height:1.15}.dpg th:first-child,.dpg td:first-child{text-align:left;font-weight:700}
+.dpg td:nth-child(2){color:#ff6a13;font-weight:700}.dpg tr:nth-child(even) td{background:#1f2529}
+.dpg .ft{margin-top:auto;font-size:14px;color:#97a2a8;padding-top:8px}
+#dcNav{position:absolute;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:8px;align-items:center;background:rgba(36,42,47,.95);border:1px solid #39424a;border-radius:12px;padding:6px;transition:opacity .4s;font-family:Barlow,system-ui,sans-serif}
+#dcNav button{min-width:44px;min-height:44px;border:0;border-radius:8px;background:#2c343a;color:#fff;font-size:18px;cursor:pointer}#dcNav span{color:#c6ced2;font-size:14px;min-width:96px;text-align:center}
+#dcNav.off{opacity:0;pointer-events:none}
+</style>
+<div id="dc" hidden role="dialog" aria-label="Dope cards"><div id="dcPages"></div><div id="dcNav"><button id="dcPrev" aria-label="Previous card">‹</button><span id="dcPos"></span><button id="dcNext" aria-label="Next card">›</button><button id="dcClose" aria-label="Close">✕</button></div></div>
+<script>
+const G1=[[0,.2629],[.05,.2558],[.1,.2487],[.15,.2413],[.2,.2344],[.25,.2278],[.3,.2214],[.35,.2155],[.4,.2104],[.45,.2061],[.5,.2032],[.55,.202],[.6,.2034],[.7,.2165],[.725,.223],[.75,.2313],[.775,.2417],[.8,.2546],[.825,.2706],[.85,.2901],[.875,.3136],[.9,.3415],[.925,.3734],[.95,.4084],[.975,.4448],[1,.4805],[1.025,.5136],[1.05,.5427],[1.075,.5677],[1.1,.5883],[1.125,.6053],[1.15,.6191],[1.2,.6393],[1.25,.6518],[1.3,.6589],[1.35,.6621],[1.4,.6625],[1.45,.6607],[1.5,.6573],[1.55,.6528],[1.6,.6474],[1.65,.6413],[1.7,.6347],[1.75,.628],[1.8,.621],[1.85,.6141],[1.9,.6072],[1.95,.6003],[2,.5934],[2.05,.5867],[2.1,.5804],[2.15,.5743],[2.2,.5685],[2.25,.563],[2.3,.5577],[2.35,.5527],[2.4,.5481],[2.45,.5438],[2.5,.5397],[2.6,.5325],[2.7,.5264],[2.8,.5211],[2.9,.5168],[3,.5133],[3.1,.5105],[3.2,.5084],[3.3,.5067],[3.4,.5054],[3.5,.504],[3.6,.503],[3.7,.5022],[3.8,.5016],[3.9,.501],[4,.5006],[4.2,.4998],[4.4,.4995],[4.6,.4992],[4.8,.499],[5,.4988]];
+const G7=[[0,.1198],[.05,.1197],[.1,.1196],[.15,.1194],[.2,.1193],[.25,.1194],[.3,.1194],[.35,.1194],[.4,.1193],[.45,.1193],[.5,.1194],[.55,.1193],[.6,.1194],[.65,.1197],[.7,.1202],[.725,.1207],[.75,.1215],[.775,.1226],[.8,.1242],[.825,.1266],[.85,.1306],[.875,.1368],[.9,.1464],[.925,.166],[.95,.2054],[.975,.2993],[1,.3803],[1.025,.4015],[1.05,.4043],[1.075,.4034],[1.1,.4014],[1.125,.3987],[1.15,.3955],[1.2,.3884],[1.25,.381],[1.3,.3732],[1.35,.3657],[1.4,.358],[1.5,.344],[1.55,.3376],[1.6,.3315],[1.65,.326],[1.7,.3209],[1.75,.316],[1.8,.3117],[1.85,.3078],[1.9,.3042],[1.95,.301],[2,.298],[2.05,.2951],[2.1,.2922],[2.15,.2892],[2.2,.2864],[2.25,.2835],[2.3,.2807],[2.35,.2779],[2.4,.2752],[2.45,.2725],[2.5,.2697],[2.55,.267],[2.6,.2643],[2.65,.2615],[2.7,.2588],[2.75,.2561],[2.8,.2533],[2.85,.2506],[2.9,.2479],[2.95,.2451],[3,.2424],[3.1,.2368],[3.2,.2313],[3.3,.2258],[3.4,.2205],[3.5,.2154],[3.6,.2106],[3.7,.206],[3.8,.2017],[3.9,.1975],[4,.1935],[4.2,.1861],[4.4,.1793],[4.6,.173],[4.8,.1672],[5,.1618]];
+function cdAt(t,M){if(M<=t[0][0])return t[0][1];let lo=0,hi=t.length-1;if(M>=t[hi][0])return t[hi][1];while(hi-lo>1){const m=(lo+hi)>>1;if(t[m][0]>M)hi=m;else lo=m}const a=t[lo],b=t[hi];return a[1]+(b[1]-a[1])*(M-a[0])/(b[0]-a[0])}
+function atmo(p){const Tc=(p.temp-32)*5/9,Tk=Tc+273.15;const P=p.useP?p.press*3386.389:101325*Math.pow(1-2.25577e-5*p.alt*0.3048,5.25588);const pv=(p.rh/100)*610.78*Math.pow(10,7.5*Tc/(Tc+237.3));return{rho:(P-pv)/(287.058*Tk)+pv/(461.495*Tk),c:331.3*Math.sqrt(1+Tc/273.15),inHg:P/3386.389}}
+function fly(p,A,la,th,wind,maxM,stepsM){
+  const tbl=p.model==='G7'?G7:G1,k=Math.PI/(8*p.bc*703.0696),g=9.80665,sh=p.sh*0.0254;
+  const W=wind?p.wind*0.44704:0,wa=p.clock*Math.PI/6,wx=-W*Math.cos(wa),wz=-W*Math.sin(wa);
+  const e=th+la,v0=p.mv*0.3048;let x=0,y=0,z=0,vx=v0*Math.cos(e),vy=v0*Math.sin(e),vz=0,t=0;
+  const ux=Math.cos(th),uy=Math.sin(th),Sx=-sh*Math.sin(th),Sy=sh*Math.cos(th);
+  const acc=(vx,vy,vz)=>{const rx=vx-wx,rz=vz-wz,s=Math.hypot(rx,vy,rz),f=-A.rho*k*cdAt(tbl,s/A.c)*s;return[f*rx,f*vy-g,f*rz]};
+  const out=[];let i=0,dt=0.0005,pa=-sh*0,prev=null;
+  const st=()=>({al:(x-Sx)*ux+(y-Sy)*uy,pe:-(x-Sx)*Math.sin(th)+(y-Sy)*Math.cos(th),z,t,v:Math.hypot(vx,vy,vz)});
+  prev=st();
+  while(i<stepsM.length&&t<12){
+    const a1=acc(vx,vy,vz),mx=vx+a1[0]*dt/2,my=vy+a1[1]*dt/2,mz=vz+a1[2]*dt/2,a2=acc(mx,my,mz);
+    x+=mx*dt;y+=my*dt;z+=mz*dt;vx+=a2[0]*dt;vy+=a2[1]*dt;vz+=a2[2]*dt;t+=dt;
+    const cur=st();
+    while(i<stepsM.length&&cur.al>=stepsM[i]){const r=stepsM[i],f=cur.al===prev.al?0:(r-prev.al)/(cur.al-prev.al),L=(a,b)=>a+(b-a)*f;
+      out.push({m:r,pe:L(prev.pe,cur.pe),z:L(prev.z,cur.z),t:L(prev.t,cur.t),v:L(prev.v,cur.v)});i++}
+    prev=cur;if(cur.v<30)break}
+  return out}
+function solve(p,ranges){
+  const A=atmo(p),zm=p.zero*0.9144,off=(p.zoff||0)*0.0254;
+  const f=a=>{const r=fly(p,A,a,0,false,zm,[zm]);return r.length?r[0].pe-off:-1};
+  let a0=0.0005,a1=0.004,f0=f(a0),f1=f(a1);
+  for(let n=0;n<12&&Math.abs(f1)>1e-6;n++){const a2=a1-f1*(a1-a0)/(f1-f0);a0=a1;f0=f1;a1=a2;f1=f(a1)}
+  const th=(p.angle||0)*Math.PI/180;const rows=fly(p,A,a1,th,true,0,ranges.map(r=>r*0.9144));
+  let Sg=0;if(p.len>0&&p.twist>0&&p.dia>0){const tc=p.twist/p.dia,l=p.len/p.dia;Sg=30*p.wt/(tc*tc*Math.pow(p.dia,3)*l*(1+l*l))*Math.cbrt(p.mv/2800)*((p.temp+460)/519)*(29.92/A.inHg)}
+  return{A,Sg,zeroAngle:a1,rows:rows.map(r=>{const yd=r.m/0.9144,vf=r.v/0.3048;let zin=r.z/0.0254;if(Sg&&p.mv>=1600)zin+=(p.rh_twist?1:-1)*1.25*(Sg+1.2)*Math.pow(r.t,1.83);
+    const dIn=r.pe/0.0254,rad=r.m>0?Math.atan2(r.pe,r.m):0,wr=r.m>0?Math.atan2(zin*0.0254,r.m):0;
+    return{yd:Math.round(yd),drop:dIn,mil:-rad*1000,moa:-rad*180/Math.PI*60,wz:zin,wmil:-wr*1000,wmoa:-wr*180/Math.PI*60,v:vf,e:p.wt*vf*vf/450240,t:r.t,mach:r.v/A.c}})}}
+
+{
+const $=id=>document.getElementById(id);
+const MINE={
+ "Ruger M77 Mk II .22 CM · 80gr ELD-X":{box:3285,tb:24,rate:30,rev:12,scope:"Vortex Strike Eagle 4-24x50",cal:".22 Creedmoor",mv:3285,model:"G1",bc:0.485,wt:80,dia:0.224,len:1.115,twist:8,tw:"R",sh:1.6,zero:50,zoff:0,tur:"MOA",click:0.25,tgt:400,step:25,maxr:1200},
+ "Tikka 6.5 CM (Proof 24\") · 143gr ELD-X":{bbl:24,box:2700,tb:24,rate:25,mv:2700,model:"G1",bc:0.625,wt:143,dia:0.264,len:1.39,twist:8,tw:"R",sh:1.75,zero:50,zoff:0,tur:"MOA",click:0.25,tgt:400,step:25,maxr:1200},
+ "Tikka T3x 6.5 PRC · Hornady 143gr ELD-X":{box:2960,tb:24,rate:35,mv:2960,model:"G1",bc:0.625,wt:143,dia:0.264,len:1.39,twist:8,tw:"R",sh:1.75,zero:50,zoff:0,tur:"MOA",click:0.25,cal:"6.5 PRC",tgt:400,step:25,maxr:1200},
+ "Rem 700 7mm STW (Bartlein 24\") · 162gr ELD-X":{bbl:24,box:3050,tb:24,rate:35,mv:3050,model:"G1",bc:0.631,wt:162,dia:0.284,len:1.42,twist:9,tw:"R",sh:1.75,zero:50,zoff:0,tur:"MOA",click:0.25,tgt:500,step:25,maxr:1200},
+ "Christensen Ridgeline FFT .308 · 178gr ELD-X":{bbl:16.25,box:2600,tb:24,rate:25,mv:2400,model:"G1",bc:0.552,wt:178,dia:0.308,len:1.43,twist:10,tw:"R",sh:1.75,zero:50,zoff:0,tur:"MOA",click:0.25,tgt:400,step:25,maxr:1000},
+ "Radian Model 1 .300 BLK SBR · 115gr Sierra HP Varminter":{bbl:10.5,box:2290,tb:16,rate:35,mv:2100,model:"G1",bc:0.270,wt:115,dia:0.308,len:0.92,twist:8,tw:"R",sh:2.6,zero:50,zoff:0,tur:"MOA",click:0.25,tgt:200,step:25,maxr:400},
+ "S&W 1854 .44 Mag · 300gr XTP":{box:1150,tb:7.5,rate:13,rev:25,scope:"Vortex Venom 1-6x24",cal:".44 Magnum",bbl:19.25,mv:1300,model:"G1",bc:0.245,wt:300,dia:0.430,len:0.80,twist:20,tw:"R",sh:2.25,zero:75,zoff:0,tur:"MOA",click:0.25,tgt:150,step:25,maxr:300},
+ "S&W 1854 .44 Mag · 300gr XTP subsonic":{rev:25,scope:"Vortex Venom 1-6x24",cal:".44 Magnum",bbl:19.25,mv:950,model:"G1",bc:0.245,wt:300,dia:0.430,len:0.80,twist:20,tw:"R",sh:1.0,zero:50,zoff:0,tur:"MOA",click:0.25,tgt:100,step:25,maxr:200}};
+const PRESETS={
+ ".308 Win · 175gr SMK":{mv:2600,model:"G1",bc:0.505,wt:175,dia:0.308,len:1.24,twist:10,tw:"R",sh:1.75,zero:50,zoff:0},
+ "6.5 Creedmoor · 140gr ELD-M":{mv:2710,model:"G1",bc:0.646,wt:140,dia:0.264,len:1.37,twist:8,tw:"R",sh:1.75,zero:50,zoff:0},};
+const BASE={...(Object.values(MINE)[0]||{mv:2600,model:"G1",bc:0.505,wt:175,dia:0.308,len:1.24,twist:10,tw:"R",sh:1.75,zero:100,zoff:0,tur:"MOA",click:0.25,tgt:400,step:25,maxr:1000}),angle:0,temp:59,ps:"alt",alt:0,press:29.92,rh:50,wind:10,clock:3,step:25,maxr:1200,tgt:600};
+let S={...BASE},user={};
+try{user=JSON.parse(localStorage.getItem("bc_profiles")||"{}");const last=JSON.parse(localStorage.getItem("bc_state2")||"null");if(last)S={...BASE,...last}}catch(e){}
+for(const n in user){const u=user[n];if(u.model==="G7"){const m=MINE[n];if(m){u.bc=m.bc}u.model="G1"}}
+if(S.model==="G7"){const m=MINE[(sel0()||"").slice(2)]||Object.values(MINE)[0];S.bc=m.bc;S.model="G1"}
+function sel0(){try{return localStorage.getItem("bc_sel")}catch(e){return null}}
+try{if(!localStorage.getItem("bc_z50")){for(const n in user)user[n].zero=50;S.zero=50;localStorage.setItem("bc_profiles",JSON.stringify(user));localStorage.setItem("bc_z50","1")}}catch(e){S.zero=S.zero||50}
+try{if(!localStorage.getItem("bc_s25")){S.step=25;localStorage.setItem("bc_s25","1")}}catch(e){S.step=25}
+try{if(!localStorage.getItem("bc_44v5")){const u44=user["S&W 1854 .44 Mag · 300gr XTP"];if(u44){u44.mv=1300;u44.zero=75;u44.sh=2.25;localStorage.setItem("bc_profiles",JSON.stringify(user))}if(sel==="u:S&W 1854 .44 Mag · 300gr XTP"){S.mv=1300;S.zero=75;S.sh=2.25}localStorage.setItem("bc_44v2","1")}}catch(e){}
+const NUMS=["mv","bc","wt","dia","len","twist","sh","zero","zoff","angle","temp","alt","press","rh","wind","step","maxr"];
+for(let h=1;h<=12;h++)$("clock").insertAdjacentHTML("beforeend",`<option value="${h}">${h} o'clock${h===3?" (from right)":h===9?" (from left)":h===12?" (head)":h===6?" (tail)":""}</option>`);
+function fillClicks(){const o=S.tur==="MIL"?[[0.1,"0.1 mil"],[0.05,"0.05 mil"]]:[[0.25,"1/4 MOA"],[0.125,"1/8 MOA"],[0.5,"1/2 MOA"]];$("click").innerHTML=o.map(([v,t])=>`<option value="${v}">${t}</option>`).join("");if(!o.some(x=>x[0]==S.click))S.click=o[0][0];$("click").value=S.click}
+let hidden=[];try{hidden=JSON.parse(localStorage.getItem("bc_hidden")||"[]")}catch(e){}
+const mine=()=>[...new Set([...Object.keys(MINE),...Object.keys(user)])].filter(n=>!hidden.includes(n));let sel="u:"+Object.keys(MINE)[0];try{const q=localStorage.getItem("bc_sel");if(q!==null)sel=q}catch(e){}
+function setSel(v){sel=v;$("profSel").value=v;try{localStorage.setItem("bc_sel",v)}catch(e){}$("saveBtn").textContent=v.startsWith("u:")?"Save changes":"Save profile";$("delBtn").textContent=v.startsWith("u:")&&MINE[v.slice(2)]?"Reset":"Delete"}
+function fillProf(){setTimeout(()=>{if(typeof acFill==="function"&&document.getElementById("acRifle")){acFill();acCalc()}},0);const opt=(n,g)=>`<option value="${g}:${n.replace(/"/g,"&quot;")}">${n.replace(/&/g,"&amp;").replace(/</g,"&lt;")}</option>`;
+ $("profSel").innerHTML=`<option value="">Choose a profile…</option><optgroup label="My rifles">${mine().map(n=>opt(n,"u")).join("")}</optgroup><optgroup label="Starter loads">${Object.keys(PRESETS).map(n=>opt(n,"p")).join("")}</optgroup>`;setSel([...$("profSel").options].some(o=>o.value===sel)?sel:"")}
+function seg(id,key){const el=$(id);el.querySelectorAll("button").forEach(b=>{b.setAttribute("aria-pressed",String(b.dataset.v===S[key]));b.onclick=()=>{S[key]=b.dataset.v;if(key==="tur")fillClicks();sync();run()}})}
+function sync(){NUMS.forEach(k=>{if(document.activeElement!==$(k))$(k).value=S[k]});$("clock").value=S.clock;seg("twSeg","tw");seg("turSeg","tur");seg("pSeg","ps");
+ $("altRow").style.display=S.ps==="alt"?"":"none";$("pRow").style.display=S.ps==="baro"?"":"none";$("tgt").value=Math.min(S.tgt,1500);$("tgtN").value=S.tgt}
+NUMS.forEach(k=>$(k).addEventListener("input",()=>{const v=parseFloat($(k).value);if(!isNaN(v)){S[k]=v;run()}}));
+$("clock").onchange=()=>{S.clock=+$("clock").value;run()};$("click").onchange=()=>{S.click=+$("click").value;run()};
+$("tgt").oninput=()=>{S.tgt=+$("tgt").value;$("tgtN").value=S.tgt;run()};
+$("tgtN").oninput=()=>{const v=+$("tgtN").value;if(v>=25){S.tgt=v;$("tgt").value=Math.min(v,1500);run()}};
+$("profSel").addEventListener("change",()=>setTimeout(()=>{if(typeof renderGarage==="function")renderGarage()},0));
+$("profSel").onchange=()=>{const v=$("profSel").value;setSel(v);if(!v)return;const g=v[0],n=v.slice(2),src=g==="u"?{...(MINE[n]||{}),...(user[n]||{})}:PRESETS[n];if(src){S={...S,rev:0,scope:"",cal:"",bbl:0,...src};fillClicks();sync();run()}};
+const snap=()=>{const {tgt,step,maxr,...keep}=S;return keep};
+$("saveBtn").onclick=()=>{if(!sel.startsWith("u:"))return dlg("");const n=sel.slice(2);user[n]=snap();store();toast("Saved changes to “"+n+"”")};
+$("saveAsBtn").onclick=()=>dlg("");
+$("delBtn").onclick=()=>{if(!sel.startsWith("u:"))return toast("Pick one of your rifles first");const n=sel.slice(2);
+ if(MINE[n]){if(!user[n])return toast("Already at the original settings");delete user[n];store();S={...S,...MINE[n]};fillClicks();sync();run();return toast("Reset to original settings")}
+ delete user[n];store();fillProf();setSel("");toast("Profile deleted")};
+function store(){try{localStorage.setItem("bc_profiles",JSON.stringify(user))}catch(e){toast("This browser won't save profiles")}}
+function dlg(def){const d=$("dlg");$("pname").value=def;d.hidden=false;$("pname").focus()}
+$("pcancel").onclick=()=>$("dlg").hidden=true;
+$("pform").onsubmit=e=>{e.preventDefault();const n=$("pname").value.trim();if(!n)return;user[n]=snap();store();fillProf();setSel("u:"+n);$("dlg").hidden=true;toast("Saved “"+n+"”")};
+function toast(t){const el=$("toast");el.textContent=t;el.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>el.hidden=true,2200)}
+const f1=x=>x.toFixed(1),f2=x=>x.toFixed(2),ud=(x,d)=>(x>=0?"U ":"D ")+Math.abs(x).toFixed(d),lr=(x,d)=>Math.abs(x)<0.005?"0":(x>=0?"R ":"L ")+Math.abs(x).toFixed(d);
+let last=null,tmr=0;
+function run(){clearTimeout(tmr);tmr=setTimeout(calc,30)}
+function params(){return{model:"G1",bc:S.bc,mv:S.mv,wt:S.wt,sh:S.sh,zero:S.zero,zoff:S.zoff,temp:S.temp,alt:S.alt,press:S.press,useP:S.ps==="baro",rh:S.rh,wind:S.wind,clock:S.clock,angle:S.angle,dia:S.dia,len:S.len,twist:S.twist,rh_twist:S.tw==="R"}}
+function calc(){try{localStorage.setItem("bc_state2",JSON.stringify(S))}catch(e){}
+ if(!(S.mv>300&&S.bc>0.02&&S.wt>0&&S.zero>0))return;
+ const step=Math.max(10,S.step||100),mx=Math.min(3000,Math.max(step,S.maxr||1000));
+ const rs=[];for(let r=0;r<=mx+1e-6;r+=step)rs.push(r);
+ const tg=S.tgt,chartR=[];const cm=Math.max(tg*1.15,200);for(let i=0;i<=80;i++)chartR.push(cm*i/80);
+ const all=[...new Set([...rs,tg,...chartR])].sort((a,b)=>a-b);
+ const res=solve(params(),all);const by=new Map(res.rows.map(r=>[r.yd,r]));const near=y=>res.rows.reduce((a,b)=>Math.abs(b.yd-y)<Math.abs(a.yd-y)?b:a,res.rows[0]);
+ last={res,rows:rs.map(near).filter(r=>r&&r.yd<=mx)};
+ const T=near(tg),unit=S.tur;const el=unit==="MIL"?T.mil:T.moa,wi=unit==="MIL"?T.wmil:T.wmoa,cl=Math.round(el/S.click),wc=Math.round(wi/S.click);
+ $("dRange").textContent=tg;$("dTurret").textContent=unit+" turret, "+$("click").selectedOptions[0].text+" clicks"+(S.scope?" · "+S.scope:"");
+ const dg=1;$("dEl").textContent=ud(el,dg);$("dW").textContent=lr(wi,dg);
+ {const tt=turnTxt(el,S.click,S.rev);$("dElAlt").textContent=`${tt?tt+" "+(cl>=0?"up":"down"):Math.abs(cl)+" clicks "+(cl>=0?"up":"down")} · ${f1(Math.abs(T.drop))}″ ${T.drop<0?"drop":"high"}`;}
+ $("dWAlt").textContent=`${Math.abs(wc)} clicks ${wc>=0?"right":"left"} · ${f1(Math.abs(T.wz))}″ drift`;
+ $("sDrop").textContent=f1(T.drop)+'"';$("sVel").textContent=Math.round(T.v);$("sEn").textContent=Math.round(T.e);$("sTof").textContent=f2(T.t)+"s";
+ const fast=res.rows[0].mach>1.4;const w=[];if(!fast){if(res.rows[0].mach<1)w.push("Subsonic load — quiet, but drops fast.")}else if(T.mach<1)w.push("Bullet is subsonic here — expect wider groups.");else if(T.mach<1.2)w.push("Bullet is transonic here.");
+ if(res.Sg&&res.Sg<1.3)w.push(`Stability Sg ${f2(res.Sg)} — marginal for this twist.`);$("warn").textContent=w.join(" ");
+ $("atmoNote").textContent=`Air density ${f2(res.A.rho/1.225*100)}% of standard · station ${f2(res.A.inHg)} inHg`+(res.Sg?` · Sg ${f2(res.Sg)}`:"");
+ const fmt=x=>unit==="MIL"?f1(x):f1(x);
+ const E=r=>unit==="MIL"?r.mil:r.moa,Wd=r=>unit==="MIL"?r.wmil:r.wmoa;
+ $("hEl").textContent="Elev "+unit;$("hW").textContent="Wind "+unit;
+ $("tbody").innerHTML=last.rows.map(r=>`<tr class="${r.yd===Math.round(tg)?"hl":""} ${fast&&r.mach<1?"sub":""}"><td>${r.yd}${fast&&r.mach<1?'<span class="tag">sub</span>':""}</td><td>${ud(E(r),dg)}</td><td>${Math.abs(Math.round(E(r)/S.click))}</td><td>${f1(r.drop)}</td><td class="grp">${lr(Wd(r),dg)}</td><td>${Math.abs(Math.round(Wd(r)/S.click))}</td><td>${f1(r.wz)}</td><td class="grp">${Math.round(r.v)}</td><td>${Math.round(r.e)}</td><td>${f2(r.t)}</td></tr>`).join("");
+ drawData={pts:chartR.map(near),tg:T,cm};draw();if(typeof adjCalc==="function"&&document.getElementById("aImp"))adjCalc();if(typeof acCalc==="function"&&document.getElementById("acMoa"))acCalc()}
+let drawData=null;const svg=$("svg");
+function draw(){if(!drawData)return;const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;const {pts,tg,cm}=drawData;
+ const pl=W<520?34:46,pr=14,pt=18,pb=28,mn=Math.min(...pts.map(p=>p.drop),-1),mxv=Math.max(...pts.map(p=>p.drop),1);const lo=mn*1.08,hi=mxv+(mxv-mn)*0.12;
+ const X=y=>pl+(W-pl-pr)*y/cm,Y=d=>pt+(H-pt-pb)*(hi-d)/(hi-lo);
+ let g="";const yt=niceTicks(lo,hi,W<520?4:6);for(const t of yt)g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(t)}" y2="${Y(t)}" stroke="#2c3439"/><text x="${pl-6}" y="${Y(t)+4}" text-anchor="end" fill="#8b979d" font-size="12">${t}"</text>`;
+ const xt=niceTicks(0,cm,W<520?4:7);for(const t of xt)if(t<=cm)g+=`<text x="${X(t)}" y="${H-8}" text-anchor="middle" fill="#8b979d" font-size="12">${t}</text>`;
+ g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(0)}" y2="${Y(0)}" stroke="#7fb6d1" stroke-dasharray="5 5" stroke-width="1.5"/><text x="${W-pr}" y="${Y(0)-6}" text-anchor="end" fill="#7fb6d1" font-size="12">line of sight</text>`;
+ const d=pts.map((p,i)=>(i?"L":"M")+X(p.yd).toFixed(1)+","+Y(p.drop).toFixed(1)).join("");
+ g+=`<path d="${d}" fill="none" stroke="#ff6a13" stroke-width="3" stroke-linecap="round"/>`;
+ const tx=X(tg.yd),ty=Y(tg.drop);g+=`<line x1="${tx}" x2="${tx}" y1="${pt}" y2="${H-pb}" stroke="#eef0ee" stroke-opacity=".35"/><circle cx="${tx}" cy="${ty}" r="7" fill="#ff6a13" stroke="#fff" stroke-width="2"/>`;
+ const lx=tx>W*0.6?tx-10:tx+10;g+=`<text x="${lx}" y="${Math.min(ty+24,H-pb-6)}" text-anchor="${tx>W*0.6?"end":"start"}" fill="#fff" font-size="14" font-weight="600">${f1(tg.drop)}" at ${tg.yd}</text>`;
+ svg.setAttribute("viewBox",`0 0 ${W} ${H}`);svg.innerHTML=g}
+function niceTicks(a,b,n){const span=b-a,st0=span/n,mag=Math.pow(10,Math.floor(Math.log10(st0))),st=[1,2,5,10].map(m=>m*mag).find(s=>s>=st0);const out=[];for(let v=Math.ceil(a/st)*st;v<=b;v+=st)out.push(Math.round(v));return out}
+const ro=new ResizeObserver(draw);ro.observe(svg);
+function openCards(){const e2=t=>String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;");
+ const H=window.innerHeight,per=Math.max(8,Math.min(24,Math.floor((H-240)/34)));
+ document.getElementById("dc").style.setProperty("--dfs",H<700?"19px":"22px");
+ const names=mine(),cur=sel.startsWith("u:")?sel.slice(2):null;let pages="",startAt=0,count=0,rowsMax=0;
+ const pr=S.ps==="baro"?S.press+" inHg":(S.alt?S.alt+" ft":"sea level");
+ const list=cur&&names.includes(cur)?names:(cur?names:names);
+ for(const n of list){const P={...(MINE[n]||{}),...(user[n]||{})};if(!P.mv)continue;if(n===cur)startAt=count;
+  const p2={...params(),model:"G1",bc:P.bc,mv:P.mv,wt:P.wt,sh:P.sh,zero:P.zero,zoff:P.zoff||0,dia:P.dia,len:P.len,twist:P.twist,rh_twist:P.tw!=="L"};
+  const mx=Math.min(3000,P.maxr||1000),rs=[];for(let r=25;r<=mx+1e-6;r+=25)rs.push(r);
+  const res=solve(p2,rs),u=P.tur||"MOA",ck=P.click||(u==="MIL"?0.1:0.25),ckT=u==="MIL"?ck+" mil":(ck===0.25?"1/4":ck===0.125?"1/8":ck===0.5?"1/2":ck)+" MOA";
+  const rows=res.rows.filter(r=>r.yd>0),np=Math.ceil(rows.length/per),pp=Math.ceil(rows.length/np),[gun,load]=n.split(" · ");
+  for(let k=0;k<np;k++){const chunk=rows.slice(k*pp,(k+1)*pp);rowsMax=Math.max(rowsMax,chunk.length);
+   const tr=chunk.map(r=>{const el=u==="MIL"?r.mil:r.moa,w=u==="MIL"?r.wmil:r.wmoa;return `<tr><td>${r.yd}</td><td>${el>=0?"U":"D"} ${Math.abs(el).toFixed(1)}</td><td>${Math.abs(Math.round(el/ck))}</td><td>${w>=0?"R":"L"} ${Math.abs(w).toFixed(1)}</td><td>${Math.round(r.v)}</td></tr>`}).join("");
+   pages+=`<section class="dpg" style="--rows:${chunk.length+1}"><h3>${e2(gun)}</h3><div class="ld"><span>${e2(load||"")}</span><b>${chunk[0].yd}–${chunk[chunk.length-1].yd} yds${np>1?` · ${k+1}/${np}`:""}</b></div><div class="bar"></div><div class="mt">${P.mv} fps · G1 ${P.bc} · ${P.zero} yd zero · ${e2(ckT)} clicks</div><table><thead><tr><th>Yds</th><th>Elev ${u}</th><th>Clicks</th><th>Wind</th><th>fps</th></tr></thead><tbody>${tr}</tbody></table><div class="ft">${S.temp}°F · ${e2(pr)} · ${S.rh}% RH · wind ${S.wind} mph @ ${S.clock} o'clock · dial U/D/L/R</div></section>`;count++}}
+ $("dcPages").innerHTML=pages;$("dc").hidden=false;document.getElementById("dc").style.setProperty("--rh",Math.max(30,Math.min(46,Math.floor((H-235)/(Math.min(per,rowsMax)+1))))+"px");const pg=$("dcPages");pg.scrollLeft=startAt*pg.clientWidth;dcPos();navShow()}
+function dcPos(){const pg=$("dcPages"),n=pg.children.length,i=Math.round(pg.scrollLeft/Math.max(1,pg.clientWidth));$("dcPos").textContent=`${Math.min(n,i+1)} / ${n}`}
+let navT=0;function navShow(){$("dcNav").classList.remove("off");clearTimeout(navT);navT=setTimeout(()=>$("dcNav").classList.add("off"),2500)}
+function dcGo(d){const pg=$("dcPages");pg.scrollTo({left:(Math.round(pg.scrollLeft/pg.clientWidth)+d)*pg.clientWidth,behavior:"smooth"});navShow()}
+$("dcPages").addEventListener("scroll",()=>dcPos(),{passive:true});
+$("dcPages").addEventListener("click",navShow);
+$("dcPrev").onclick=e=>{e.stopPropagation();dcGo(-1)};$("dcNext").onclick=e=>{e.stopPropagation();dcGo(1)};
+$("dcClose").onclick=e=>{e.stopPropagation();$("dc").hidden=true};
+document.addEventListener("keydown",e=>{if($("dc").hidden)return;if(e.key==="ArrowRight")dcGo(1);else if(e.key==="ArrowLeft")dcGo(-1);else if(e.key==="Escape")$("dc").hidden=true});
+$("printBtn").onclick=openCards;$("shotBtn").onclick=openCards;
+$("copyBtn").onclick=()=>{if(!last)return;const u=S.tur,head=`Yds\tElev ${u}\tClicks\tDrop in\tWind ${u}\tClicks\tDrift in\tVel fps\tEnergy\tTime`;
+ const txt=head+"\n"+last.rows.map(r=>[r.yd,f1(u==="MIL"?r.mil:r.moa),Math.round((u==="MIL"?r.mil:r.moa)/S.click),f1(r.drop),f1(u==="MIL"?r.wmil:r.wmoa),Math.round((u==="MIL"?r.wmil:r.wmoa)/S.click),f1(r.wz),Math.round(r.v),Math.round(r.e),f2(r.t)].join("\t")).join("\n");
+ navigator.clipboard.writeText(txt).then(()=>toast("Range card copied"),()=>toast("Copy blocked here — select the table instead"))};
+
+const DN=["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"],dname=d=>DN[Math.round(((d%360)+360)%360/22.5)%16];
+if(S.shotDir==null)S.shotDir=0;$("shotDir").value=String(Math.round(S.shotDir/22.5)%16*22.5);
+function windClock(){if(S.windFrom==null)return;let c=Math.round((((S.windFrom-S.shotDir)%360)+360)%360/30)%12;S.clock=c===0?12:c;$("clock").value=S.clock}
+$("shotDir").onchange=()=>{S.shotDir=+$("shotDir").value;windClock();run()};
+$("clock").addEventListener("change",()=>{S.windFrom=null});
+$("cmpBtn").onclick=async()=>{const note=$("wxNote");
+ try{if(typeof DeviceOrientationEvent!=="undefined"&&DeviceOrientationEvent.requestPermission){const r=await DeviceOrientationEvent.requestPermission();if(r!=="granted")throw 0}}catch(e){note.textContent="Compass access was not allowed — pick the direction from the list.";return}
+ let done=false;const h=ev=>{let hd=ev.webkitCompassHeading!=null?ev.webkitCompassHeading:(ev.absolute&&ev.alpha!=null?360-ev.alpha:null);if(hd==null||done)return;done=true;
+  window.removeEventListener("deviceorientation",h);window.removeEventListener("deviceorientationabsolute",h);
+  S.shotDir=Math.round(hd/22.5)%16*22.5;$("shotDir").value=String(S.shotDir);windClock();run();note.textContent=`Compass: shooting toward ${dname(hd)} (${Math.round(hd)}°). Hold the phone flat, pointed at the target.`};
+ window.addEventListener("deviceorientationabsolute",h);window.addEventListener("deviceorientation",h);
+ setTimeout(()=>{if(!done){window.removeEventListener("deviceorientation",h);window.removeEventListener("deviceorientationabsolute",h);note.textContent="No compass reading on this device — pick the direction from the list."}},3000)};
+$("wxBtn").onclick=()=>{const b=$("wxBtn"),note=$("wxNote");
+ let framed=true;try{framed=window.self!==window.top}catch(e){}
+ if(framed){note.textContent="Live location & weather only works in the phone app version (the one on your Home Screen). Here, enter weather by hand.";return}
+ if(!navigator.geolocation){note.textContent="Location isn't available here. Use the phone app version for live weather.";return}
+ b.disabled=true;b.textContent="Getting location…";
+ navigator.geolocation.getCurrentPosition(async pos=>{const {latitude:la,longitude:lo}=pos.coords;b.textContent="Getting weather…";
+  try{const u=`https://api.open-meteo.com/v1/forecast?latitude=${la.toFixed(4)}&longitude=${lo.toFixed(4)}&current=temperature_2m,relative_humidity_2m,surface_pressure,wind_speed_10m,wind_direction_10m&temperature_unit=fahrenheit&wind_speed_unit=mph`;
+   const r=await fetch(u,{cache:"no-store"});if(!r.ok)throw 0;const d=await r.json(),c=d.current;
+   S.temp=Math.round(c.temperature_2m);S.rh=Math.round(c.relative_humidity_2m);S.press=+(c.surface_pressure/33.8639).toFixed(2);S.ps="baro";
+   if(d.elevation!=null)S.alt=Math.round(d.elevation*3.28084/10)*10;S.wind=Math.round(c.wind_speed_10m);S.windFrom=c.wind_direction_10m;windClock();sync();run();
+   const t=new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
+   note.textContent=`Updated ${t}: ${S.temp}°F, ${S.rh}% humidity, ${S.press} inHg, wind ${S.wind} mph from ${dname(c.wind_direction_10m)}. Set "Shooting toward" so the wind clock is right. Forecast wind is measured higher than you stand — trust your eyes on the mirage and grass.`}
+  catch(e){note.textContent="Couldn't reach the weather service (no signal?). Enter weather by hand."}
+  b.disabled=false;b.textContent="Use my location & weather"},
+ err=>{note.textContent=err.code===1?"Location permission is off. Turn it on for this app in your phone's settings, or enter weather by hand.":"Couldn't get your location. Enter weather by hand.";b.disabled=false;b.textContent="Use my location & weather"},{enableHighAccuracy:false,timeout:15000,maximumAge:300000})};
+
+let aPred=null,aLinked=false;
+function adjPredict(){const z=parseFloat($("aZero").value),d=parseFloat($("aDist").value),o=$("aImp");aPred=null;
+ if(!(z>0)||!(d>0)||!(S.mv>300&&S.bc>0.02)){o.textContent="—";return}
+ const r=solve({...params(),zero:z},[d]).rows[0];if(!r){o.textContent="Out of range";return}
+ aPred={v:r.drop,h:r.wz};const v=r.drop,h=r.wz,noWind=!(S.wind>0),vt=Math.abs(v)<0.05?"on":`${Math.abs(v).toFixed(1)}″ ${v<0?"low":"high"}`,ht=Math.abs(h)<0.05?"":` · ${Math.abs(h).toFixed(1)}″ ${h<0?"left":"right"}${noWind?" (spin drift)":""}`;
+ o.textContent=vt+ht;
+ if(aLinked){$("aVd").value=v<0?"1":"-1";$("aV").value=Math.abs(v).toFixed(1);$("aHd").value=h<0?"1":"-1";$("aH").value=Math.abs(h)<0.05?"0":Math.abs(h).toFixed(1)}}
+function turnTxt(units,click,rev){const a=Math.abs(units);if(!(rev>0)||a<rev-1e-9)return "";const t=Math.floor(a/rev+1e-9),rc=Math.round((a-t*rev)/click);return `${t} turn${t>1?"s":""} + ${rc} click${rc===1?"":"s"}`}
+function adjCalc(){adjPredict();const d=parseFloat($("aDist").value),[cv,u]=$("aClick").value.split(":"),c=parseFloat(cv);
+ const perUnit=u==="MOA"?1.0472*d/100:3.6*d/100,perClick=perUnit*c,one=(inch,dir,ids,words)=>{
+  if(!(d>0)||!(inch>0)){$(ids[0]).textContent=d>0?"None":"—";$(ids[1]).textContent=d>0?"0 clicks":"";return}
+  const units=inch/perUnit,clicks=inch/perClick,n=Math.round(clicks);
+  $(ids[0]).textContent=`${n===0?"No change":words[dir>0?1:0]+" "+n}`;
+  $(ids[1]).textContent=`${n} click${n===1?"":"s"}\n${clicks.toFixed(1)} exact · ${units.toFixed(2)} ${u}`};
+ one(parseFloat($("aV").value),+$("aVd").value,["aVout","aVx"],["Down","Up"]);
+ one(parseFloat($("aH").value),+$("aHd").value,["aHout","aHx"],["Left","Right"]);
+ if(aLinked&&!(S.wind>0)&&aPred&&Math.abs(aPred.h)>=0.05)$("aHx").textContent+="\nspin drift only — no wind";
+ $("aNote").textContent=d>0?`At ${d} yds, 1 click of ${$("aClick").selectedOptions[0].text} moves impact ${perClick.toFixed(2)}″ (1 ${u} = ${perUnit.toFixed(2)}″).`:"Enter a distance."}
+["aZero","aDist","aV","aH"].forEach(id=>$(id).addEventListener("input",adjCalc));
+$("aUse").onclick=()=>{if(!aPred)return;aLinked=true;$("aUse").textContent="Following";adjCalc()};
+["aV","aH"].forEach(id=>$(id).addEventListener("input",()=>{aLinked=false;$("aUse").textContent="Correct it"},true));["aVd","aHd"].forEach(id=>$(id).addEventListener("change",()=>{aLinked=false;$("aUse").textContent="Correct it"},true));["aVd","aHd","aClick"].forEach(id=>$(id).addEventListener("change",adjCalc));
+function adjFromProfile(){$("aZero").value=S.zero||100;$("aDist").value=S.tgt||100;const k=S.click+":"+(S.tur||"MOA");if([...$("aClick").options].some(o=>o.value===k))$("aClick").value=k;adjCalc()}
+$("profSel").addEventListener("change",adjFromProfile);
+
+function acFill(){const el=$("acRifle"),cur=el.value,names=mine(),pre=Object.keys(PRESETS),esc=t=>t.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
+ el.innerHTML=`<optgroup label="My rifles">${names.map(n=>`<option value="u:${esc(n)}">${esc(n)}</option>`).join("")}</optgroup><optgroup label="Starter loads">${pre.map(n=>`<option value="p:${esc(n)}">${esc(n)}</option>`).join("")}</optgroup>`;
+ if([...el.options].some(o=>o.value===cur))el.value=cur;else if(sel&&[...el.options].some(o=>o.value===sel))el.value=sel}
+function acProf(){const v=$("acRifle").value||"",n=v.slice(2);return v[0]==="p"?PRESETS[n]:{...(MINE[n]||{}),...(user[n]||{})}}
+function acPick(){const P=acProf();if(!P)return;$("acZero").value=P.zero||50;if((P.tur||"MOA")==="MOA"&&P.click&&[...$("acClick").options].some(o=>+o.value===P.click))$("acClick").value=String(P.click);acCalc()}
+function acCalc(){const P=acProf(),z=parseFloat($("acZero").value),d=parseFloat($("acDist").value),c=parseFloat($("acClick").value);
+ const clr=()=>{["acMoa","acDrop"].forEach(i=>$(i).textContent="—");["acMoaX","acDropX"].forEach(i=>$(i).textContent="")};
+ if(!P||!P.mv||!(z>0)||!(d>0)){clr();$("acNote").textContent=d>0&&z>0?"":"Enter a zero and target distance.";return}
+ const p2={...params(),wind:0,model:"G1",bc:P.bc,mv:P.mv,wt:P.wt,sh:P.sh,zero:z,zoff:P.zoff||0,dia:P.dia,len:P.len,twist:P.twist,rh_twist:P.tw!=="L",angle:0};
+ const r=solve(p2,[d]).rows[0];if(!r){clr();return}
+ const moa=r.moa,clicks=Math.round(moa/c),dialed=clicks*c;
+ $("acMoa").textContent=Math.abs(moa)<c/2?"0 MOA":`${moa>=0?"Up":"Down"} ${+Math.abs(dialed).toFixed(3)} MOA`;
+ {const tt=turnTxt(dialed,c,P.rev);$("acMoaX").textContent=`${Math.abs(clicks)} click${Math.abs(clicks)===1?"":"s"} ${moa>=0?"up":"down"}${tt?"\n= "+tt:""}\n${Math.abs(moa).toFixed(2)} MOA exact`;}
+ $("acDrop").textContent=`${Math.abs(r.drop).toFixed(1)}″`;
+ $("acDropX").textContent=`${r.drop<0?"below":"above"} point of aim\n${Math.round(r.v)} fps at target`;
+ $("acNote").textContent=`${P.mv} fps · G1 ${P.bc} · ${P.sh}″ sight height · weather from the app (${S.temp}°F). No wind.`}
+["acZero","acDist"].forEach(id=>$(id).addEventListener("input",acCalc));$("acClick").addEventListener("change",acCalc);$("acRifle").addEventListener("change",acPick);
+
+const LIB=[
+ {n:".22 Creedmoor · Hornady 80gr ELD-X",cal:".22 Creedmoor",load:"Hornady 80gr ELD-X",tb:24,rate:30,mv:3285,bc:0.485,wt:80,dia:0.224,len:1.115,note:'3,285 fps from a 24" test barrel'},
+ {n:"6.5 Creedmoor · Hornady 143gr ELD-X",cal:"6.5 Creedmoor",load:"Hornady 143gr ELD-X",tb:24,rate:25,mv:2700,bc:0.625,wt:143,dia:0.264,len:1.39,note:'2,700 fps from a 24" test barrel'},
+ {n:"6.5 PRC · Hornady 143gr ELD-X",cal:"6.5 PRC",load:"Hornady 143gr ELD-X",tb:24,rate:35,mv:2960,bc:0.625,wt:143,dia:0.264,len:1.39,note:'2,960 fps from a 24" test barrel'},
+ {n:"7mm STW · Hornady 162gr ELD-X",cal:"7mm STW",load:"Hornady 162gr ELD-X",tb:24,rate:35,mv:3050,bc:0.631,wt:162,dia:0.284,len:1.42,note:'3,050 fps from a 24" test barrel'},
+ {n:".308 Win · Hornady 178gr ELD-X",cal:".308 Win",load:"Hornady 178gr ELD-X",tb:24,rate:25,mv:2600,bc:0.552,wt:178,dia:0.308,len:1.43,note:'2,600 fps from a 24" test barrel'},
+ {n:".308 Win · Sierra 175gr MatchKing (typical)",cal:".308 Win",load:"Sierra 175gr MatchKing",tb:24,rate:25,mv:2600,bc:0.505,wt:175,dia:0.308,len:1.24,note:"typical 2,600 fps factory load"},
+ {n:".300 BLK · 115gr Sierra HP Varminter",cal:".300 BLK",load:"115gr Sierra HP Varminter",tb:16,rate:35,mv:2290,bc:0.270,wt:115,dia:0.308,len:0.92,note:'2,290 fps listed; short barrels run slower'},
+ {n:".44 Mag · Hornady 300gr XTP",cal:".44 Magnum",load:"Hornady 300gr XTP",tb:7.5,rate:13,mv:1150,bc:0.245,wt:300,dia:0.430,len:0.80,note:'1,150 fps from a 7.5" pistol barrel; rifles run faster'}];
+const gEsc=t=>String(t==null?"":t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const gProf=n=>({...(MINE[n]||{}),...(user[n]||{})});
+const gSplit=n=>{const i=n.indexOf(" · ");return i<0?[n,""]:[n.slice(0,i),n.slice(i+3)]};
+function saveHidden(){try{localStorage.setItem("bc_hidden",JSON.stringify(hidden))}catch(e){}}
+let gDelArm=null,gDelT=0;
+function renderGarage(){const names=mine(),cur=sel.startsWith("u:")?sel.slice(2):"";
+ if(!names.length){$("gList").innerHTML=`<div class="gempty"><b style="color:var(--ink);font-size:18px">No rifles yet</b><br>Tap <b>Build new rifle profile +</b> to build your first one — pick a factory load to fill in the numbers.</div>`;return}
+ $("gList").innerHTML=names.map((n,i)=>{const P=gProf(n),[gun,load]=gSplit(n),u=P.tur||"MOA",ck=P.click||(u==="MIL"?0.1:0.25);
+  const ckT=u==="MIL"?ck+" mil":(ck===0.25?"1/4":ck===0.125?"1/8":ck===0.5?"1/2":ck)+" MOA";
+  return `<article class="rc${n===cur?" on":""}"><h3>${gEsc(gun)}</h3><div class="ld">${gEsc([P.cal,load].filter(Boolean).join(" · "))}</div>
+  <dl><div><dt>Velocity</dt><dd>${gEsc(P.mv)} fps</dd></div><div><dt>G1 BC</dt><dd>${gEsc(P.bc)}</dd></div><div><dt>Zero</dt><dd>${gEsc(P.zero)} yds</dd></div>
+  <div><dt>Bullet</dt><dd>${gEsc(P.wt)} gr</dd></div><div><dt>Twist</dt><dd>${P.twist?"1:"+gEsc(P.twist):"—"}</dd></div><div><dt>Sight ht</dt><dd>${gEsc(P.sh)}″</dd></div></dl>
+  <div class="sc">${gEsc(P.scope||"Scope")} · ${gEsc(ckT)} clicks${P.rev?` · ${gEsc(P.rev)} ${u} per turn`:""}${P.bbl?` · ${gEsc(P.bbl)}″ barrel`:""}</div>
+  <div class="row"><button class="use" data-a="use" data-i="${i}">${n===cur?"In use":"Use"}</button><button data-a="edit" data-i="${i}">Edit</button><button data-a="dup" data-i="${i}">Duplicate</button><button data-a="share" data-i="${i}">Share</button><button class="warn" data-a="del" data-i="${i}">${gDelArm===n?"Tap again to delete":"Delete"}</button></div></article>`}).join("")}
+function gUse(n){const P=gProf(n);S={...S,rev:0,scope:"",cal:"",bbl:0,...P};fillClicks();setSel("u:"+n);sync();run();if(typeof adjFromProfile==="function")adjFromProfile();renderGarage()}
+$("gList").addEventListener("click",e=>{const b=e.target.closest("button[data-a]");if(!b)return;const n=mine()[+b.dataset.i];if(n==null)return;const a=b.dataset.a;
+ if(a==="use"){gUse(n);toast("Using “"+gSplit(n)[0]+"”")}
+ else if(a==="edit")rOpen(n,false);else if(a==="dup")rOpen(n,true);
+ else if(a==="share")xOpen("share",n);
+ else if(a==="del"){if(gDelArm!==n){gDelArm=n;clearTimeout(gDelT);gDelT=setTimeout(()=>{gDelArm=null;renderGarage()},3000);renderGarage();return}
+  gDelArm=null;delete user[n];if(MINE[n]&&!hidden.includes(n)){hidden.push(n);saveHidden()}store();
+  if(sel==="u:"+n){const left=mine();setSel(left.length?"u:"+left[0]:"");if(left.length)gUse(left[0])}fillProf();renderGarage();toast("Rifle deleted")}});
+// ----- editor -----
+let rEditing=null;
+$("rLib").innerHTML=`<option value="">— pick to fill in —</option>`+LIB.map((l,i)=>`<option value="${i}">${gEsc(l.n)}</option>`).join("");
+function rClicks(){const u=$("rTur").value,o=u==="MIL"?[[0.1,"0.1 mil"],[0.05,"0.05 mil"]]:[[0.25,"1/4 MOA"],[0.125,"1/8 MOA"],[0.5,"1/2 MOA"],[1,"1 MOA"]];const cur=+$("rClick").value;
+ $("rClick").innerHTML=o.map(([v,t])=>`<option value="${v}">${t}</option>`).join("");if(o.some(x=>x[0]===cur))$("rClick").value=String(cur);$("rRevL").textContent=u+" per turn"}
+$("rTur").onchange=rClicks;
+$("rLib").onchange=()=>{const l=LIB[+$("rLib").value];if(!l)return;$("rBox").value=l.mv;$("rTb").value=l.tb;$("rRate").value=l.rate;$("rCal").value=$("rCal").value||l.cal;$("rLoad").value=l.load;["mv","bc","wt","dia","len"].forEach(k=>$("r"+k[0].toUpperCase()+k.slice(1)).value=l[k]);$("rErr").textContent="";$("rEstNote").textContent="Box: "+l.note+".";if(parseFloat($("rBbl").value)>0)rEstimate()};
+function rEstimate(){const box=parseFloat($("rBox").value),tb=parseFloat($("rTb").value),rate=parseFloat($("rRate").value),b=parseFloat($("rBbl").value);
+ if(!(box>0&&tb>0&&b>0)){$("rEstNote").textContent="Enter box velocity, box test barrel and your barrel length.";return}
+ const r=rate>0?rate:25,d=b-tb,mv=Math.round((box+d*r)/5)*5;$("rMv").value=mv;
+ $("rEstNote").textContent=`Estimate: ${box} ${d<0?"−":"+"} ${Math.abs(+d.toFixed(2))}″ × ${r} fps = ${mv} fps. Every barrel differs — a chronograph or real hits beat this.`}
+$("rEst").onclick=rEstimate;
+const RF={box:"rBox",tb:"rTb",rate:"rRate",gun:"rGun",cal:"rCal",bbl:"rBbl",twist:"rTwist",tw:"rTw",load:"rLoad",mv:"rMv",bc:"rBc",wt:"rWt",dia:"rDia",len:"rLen",scope:"rScope",tur:"rTur",click:"rClick",rev:"rRev",sh:"rSh",zero:"rZero"};
+function rOpen(n,dup){rEditing=dup?null:n;const P=n?gProf(n):{tw:"R",tur:"MOA",click:0.25,sh:1.75,zero:100};const [gun,load]=n?gSplit(n):["",""];
+ $("rTitle").textContent=n?(dup?"Duplicate rifle":"Edit rifle"):"Build new rifle profile";$("rLib").value="";$("rErr").textContent="";$("rEstNote").textContent="";
+ const v={...P,gun:dup?gun+" (copy)":gun,load:P.load||load};$("rTur").value=v.tur||"MOA";$("rClick").value=String(v.click||0.25);rClicks();
+ for(const [k,id] of Object.entries(RF)){if(k==="tur"||k==="click")continue;$(id).value=v[k]==null?"":v[k]}
+ $("rClick").value=String(v.click||($("rTur").value==="MIL"?0.1:0.25));$("rSheet").hidden=false;setTimeout(()=>$("rGun").focus(),50)}
+$("gAdd").onclick=()=>rOpen(null,false);$("buildBtn").onclick=()=>rOpen(null,false);$("rCancel").onclick=()=>{$("rSheet").hidden=true};
+$("rForm").onsubmit=e=>{e.preventDefault();const num=id=>{const x=parseFloat($(id).value);return isNaN(x)?null:x},txt=id=>$(id).value.trim();
+ const P={model:"G1",box:num("rBox"),tb:num("rTb"),rate:num("rRate"),gun:txt("rGun"),cal:txt("rCal"),bbl:num("rBbl"),twist:num("rTwist"),tw:$("rTw").value,load:txt("rLoad"),mv:num("rMv"),bc:num("rBc"),wt:num("rWt"),dia:num("rDia"),len:num("rLen"),scope:txt("rScope"),tur:$("rTur").value,click:+$("rClick").value,rev:num("rRev"),sh:num("rSh"),zero:num("rZero"),zoff:0};
+ const bad=[];if(!P.gun)bad.push("rifle name");if(!P.load)bad.push("load name");if(!(P.mv>=300&&P.mv<=5000))bad.push("velocity (300–5,000 fps)");if(!(P.bc>0.03&&P.bc<1.5))bad.push("G1 BC (0.03–1.5)");
+ if(!(P.wt>0))bad.push("bullet weight");if(!(P.sh>0&&P.sh<6))bad.push("sight height");if(!(P.zero>=10&&P.zero<=1000))bad.push("zero (10–1,000 yds)");
+ if(bad.length){$("rErr").textContent="Check: "+bad.join(", ")+".";return}
+ for(const k of Object.keys(P))if(P[k]===null||P[k]==="")delete P[k];
+ const name=(P.gun+" · "+P.load).slice(0,120);if(name!==rEditing&&mine().includes(name)){$("rErr").textContent="You already have a rifle with that name and load.";return}
+ const keep=rEditing?gProf(rEditing):{};const obj={...keep,...P};if(!P.twist)delete obj.twist;if(!P.len)delete obj.len;if(!P.dia)delete obj.dia;if(!P.rev)delete obj.rev;for(const k of ["box","tb","rate","bbl"])if(!P[k])delete obj[k];
+ if(rEditing&&rEditing!==name){delete user[rEditing];if(MINE[rEditing]&&!hidden.includes(rEditing)){hidden.push(rEditing);saveHidden()}}
+ if(hidden.includes(name)){hidden=hidden.filter(x=>x!==name);saveHidden()}
+ user[name]=obj;store();$("rSheet").hidden=true;fillProf();gUse(name);toast("Saved “"+P.gun+"”")};
+// ----- share / import -----
+let xMode="share";
+function xOpen(mode,n){xMode=mode;$("xErr").textContent="";
+ if(mode==="share"){const P=gProf(n);const data={v:1,name:n,p:P};$("xTitle").textContent="Share rifle";$("xHint").textContent="Send this code to a buddy. In their app: My rifles → Import → paste.";
+  let code="";try{code="BALLISTICS1:"+btoa(unescape(encodeURIComponent(JSON.stringify(data))))}catch(e){}$("xText").value=code;$("xText").readOnly=true;$("xGo").textContent="Copy"}
+ else{$("xTitle").textContent="Import rifle";$("xHint").textContent="Paste a rifle code someone shared with you.";$("xText").value="";$("xText").readOnly=false;$("xGo").textContent="Import"}
+ $("xSheet").hidden=false}
+$("gImport").onclick=()=>xOpen("import");$("xClose").onclick=()=>{$("xSheet").hidden=true};
+$("xGo").onclick=()=>{if(xMode==="share"){const t=$("xText");t.select();try{navigator.clipboard.writeText(t.value).then(()=>toast("Code copied"),()=>{try{document.execCommand("copy");toast("Code copied")}catch(e){$("xErr").textContent="Select the code and copy it."}})}catch(e){$("xErr").textContent="Select the code and copy it."}return}
+ try{const raw=$("xText").value.trim().replace(/^BALLISTICS1:/,"");const d=JSON.parse(decodeURIComponent(escape(atob(raw))));const P=d&&d.p;
+  if(!P||!(P.mv>=300&&P.mv<=5000)||!(P.bc>0.03&&P.bc<1.5)||!(P.wt>0)||!(P.sh>0)||!(P.zero>0))throw 0;
+  const allow=["model","gun","cal","bbl","twist","tw","load","mv","bc","wt","dia","len","scope","tur","click","rev","sh","zero","zoff"],clean={};for(const k of allow)if(P[k]!=null)clean[k]=typeof P[k]==="string"?P[k].slice(0,60):+P[k];
+  clean.model="G1";clean.tw=clean.tw==="L"?"L":"R";clean.tur=clean.tur==="MIL"?"MIL":"MOA";
+  let name=String(d.name||((clean.gun||"Imported rifle")+" · "+(clean.load||""))).slice(0,120);while(mine().includes(name))name+=" (2)";
+  user[name]=clean;if(hidden.includes(name)){hidden=hidden.filter(x=>x!==name);saveHidden()}store();fillProf();$("xSheet").hidden=true;gUse(name);toast("Imported “"+gSplit(name)[0]+"”")}
+ catch(e){$("xErr").textContent="That code didn't work. Make sure you pasted the whole thing."}};
+fillProf();fillClicks();sync();calc();acFill();acPick();renderGarage();adjFromProfile();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+</script>
+</body></html>
